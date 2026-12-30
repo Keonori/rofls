@@ -21,6 +21,7 @@ const player = () => ({
   combo: 0,
   max: 0,
   hits: 0,
+  missed: [] as number[],
   damage: 0,
   crits: 0,
   heal: 0,
@@ -152,6 +153,7 @@ function resolve(g: Game, db: Bank) {
       (kind === 'type' || kind === 'order'
         ? accepted.includes(normalize(p.answer))
         : p.answer === right)
+    if (!p.ok) (p.missed ??= []).push(g.round)
     p.combo = p.ok ? p.combo + 1 : 0
     p.max = Math.max(p.combo, p.max)
     if (p.ok) {

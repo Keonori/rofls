@@ -251,6 +251,7 @@ const collection = db.flatMap((rows, l) => rows.map((row) => ({ row, l })))
 function Book() {
   const [query, search] = useState(''),
     [level, select] = useState(3)
+  const [limit, more] = useState(40)
   const found = collection.filter(
     ({ row, l }) =>
       (l === level || level === 3) &&
@@ -275,7 +276,7 @@ function Book() {
         {found.length} из {collection.length} заданий
       </p>
       <div className="book">
-        {found.slice(0, 40).map(({ row, l }) => (
+        {found.slice(0, limit).map(({ row, l }) => (
           <details key={row[2]}>
             <summary>
               {levels[l]} • {row[2]}
@@ -290,7 +291,11 @@ function Book() {
           </details>
         ))}
       </div>
-      {found.length > 40 && <p>Первые 40 результатов. Уточни поиск.</p>}
+      {found.length > limit && (
+        <button className="link" onClick={() => more(limit + 40)}>
+          Показать ещё
+        </button>
+      )}
     </>
   )
 }
@@ -384,7 +389,7 @@ function App() {
               {names[cur]}
               <small>
                 <Trophy size={14} />
-                {s.wins} побед
+                Победы • {s.wins}
               </small>
             </div>
             <ChevronDown size={18} />

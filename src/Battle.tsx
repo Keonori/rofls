@@ -35,6 +35,22 @@ export function Fighters({ r }: Props) {
               (reveal && q.hit > p.blocked ? ' shaken' : '')
             }
           >
+            {reveal && (
+              <div className="burst" aria-hidden="true">
+                {q.hit > 0 && <Zap className="bolt" fill="#ffdc27" />}
+                {p.blocked > 0 && <Shield className="guard" fill="#38baff" />}
+                {p.gain > 0 && <span className="healing">+{p.gain}</span>}
+                {q.hit > p.blocked &&
+                  Array.from({ length: 8 }, (_, k) => (
+                    <i
+                      key={k}
+                      style={{
+                        transform: 'rotate(' + k * 45 + 'deg) translateX(34px)',
+                      }}
+                    />
+                  ))}
+              </div>
+            )}
             <Face h={heroOf(g, i)} mood={reveal ? (p.ok ? 1 : 2) : 0} />
             <div className="identity">
               <b>
@@ -210,7 +226,12 @@ function Reveal({ r }: Props) {
     q = question(g, db)
   return (
     <div className="reveal">
-      {g.players.some((p) => p.crit) && <div className="smash">КРИТ!</div>}
+      {g.players.some((p) => p.crit) && (
+        <div className="smash">
+          <img src="./scene3.webp" alt="" />
+          КРИТ!
+        </div>
+      )}
       <div className="paper">
         <div className="category">{q[2]}</div>
         <h2>{q[3].split('|')[0]}</h2>
@@ -336,6 +357,24 @@ export function End({ r }: Props) {
             ? 'Принять реванш'
             : 'Реванш'}
       </button>
+      {!!g.players[r.me].missed?.length && (
+        <details className="review">
+          <summary>Разобрать ошибки ({g.players[r.me].missed.length})</summary>
+          {g.players[r.me].missed.map((n) => {
+            const [l, i] = g.deck[n],
+              row = db[l][i]
+            return (
+              <article key={n}>
+                <p>
+                  {n + 1}. {row[2]}
+                </p>
+                <b>{row[3].replaceAll('|', ' / ')}</b>
+                <small>{row[7]}</small>
+              </article>
+            )
+          })}
+        </details>
+      )}
     </div>
   )
 }

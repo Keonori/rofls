@@ -1114,3 +1114,120 @@ button.used {
     height: 26px;
   }
 }
+.fighter {
+  position: relative;
+}
+.burst {
+  position: absolute;
+  top: 50%;
+  left: 18%;
+  pointer-events: none;
+  z-index: 3;
+  --distance: 55vw;
+}
+.side1 .burst {
+  left: 82%;
+  --distance: -55vw;
+}
+.burst svg,
+.burst span {
+  position: absolute;
+  top: -18px;
+  left: -18px;
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 2px #14162d);
+}
+.burst i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 4px;
+  background: #ffdd40;
+  box-shadow: 0 0 4px #fff;
+  animation: spark 0.46s 0.18s both;
+}
+.bolt {
+  animation: attack 0.55s both;
+}
+.guard {
+  animation: shield 0.88s both;
+}
+.healing {
+  font-size: 26px;
+  color: #7aff93;
+  text-shadow: 0 2px #091427;
+  animation: heal 1.2s both;
+}
+@keyframes attack {
+  0% {
+    transform: translateX(clamp(-300px, var(--distance), 300px)) scale(0.4);
+  }
+  48% {
+    transform: translateX(0) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes spark {
+  0% {
+    opacity: 0;
+    scale: 0.2;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.55;
+  }
+}
+@keyframes shield {
+  0% {
+    transform: scale(0.3);
+  }
+  40% {
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes heal {
+  0% {
+    transform: translateY(15px);
+  }
+  100% {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+.still .burst {
+  display: none;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+.smash img {
+  display: block;
+  width: 104px;
+  height: 76px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  object-fit: cover;
+  margin: 0 auto -12px;
+}
+.review article {
+  border-top: 1px solid #ffffff38;
+  padding: 10px 0;
+  text-align: left;
+}
+.review b {
+  color: var(--yellow);
+}
+.review small {
+  margin-top: 5px;
+}

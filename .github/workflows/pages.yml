@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Mark release for the HTTPS check
+        run: echo "<!-- release $GITHUB_SHA -->" >> dist/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -46,12 +48,16 @@ jobs:
       - run: npm ci
       - name: Check published HTML and resources over HTTPS
         run: |
-          curl -fsSL --retry 8 --retry-delay 4 --retry-all-errors https://keonori.github.io/rofls/ | grep 'Polska Royale'
+          for attempt in {1..15}; do
+            curl -fsSL "https://keonori.github.io/rofls/?release=$GITHUB_SHA" -o /tmp/live.html && grep -q "$GITHUB_SHA" /tmp/live.html && break
+            sleep 4
+          done
+          grep "$GITHUB_SHA" /tmp/live.html
           for path in mobile.webp duel.webp face0.webp groove.mp3; do
             curl -fsS --retry 4 --retry-all-errors "https://keonori.github.io/rofls/$path" -o /dev/null
           done
       - name: Two mobile browsers via public PeerJS
-        run: CHROME=$(which google-chrome) URL=https://keonori.github.io/rofls/ node tests/match.mjs
+        run: CHROME=$(which google-chrome) URL=https://keonori.github.io/rofls/?release=$GITHUB_SHA node tests/match.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

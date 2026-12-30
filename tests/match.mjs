@@ -120,7 +120,7 @@ try {
   await wait('.end.pane')
   await same('.stat')
   await shot('end')
-  await both((p) => tap(p, 'Реванш'))
+  await both((p) => p.locator('.end.pane .big').tap())
   await wait('.lobby .big')
   console.log('Rematch lobby OK')
   await tap(a, 'Party Mode')

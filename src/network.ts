@@ -73,6 +73,9 @@ export class Room {
   stopped = false
   fatal = false
   pending?: Action
+  sentAt = 0
+  lastAck = 0
+  lastSave = 0
   retryAt = 0
   constructor(
     host: boolean,
@@ -156,6 +159,7 @@ export class Room {
     const old = this.wire
     this.wire = undefined
     this.connected = this.visible = this.confirmed = false
+    if (this.fatal) return
     this.status = 'Связь потеряна. Восстанавливаем…'
     this.retryAt = now() + 700
     old?.close()
@@ -214,6 +218,8 @@ export class Room {
     if (!this.peer?.open || this.stopped || this.wire) return
     this.since = now()
     this.retryAt = now() + 9500
+    if (!this.state.token || !this.detail.includes('unavailable'))
+      this.status = 'Открываем канал WebRTC…'
     const c = this.peer.connect('polska-royale-v1-' + this.state.code, {
       reliable: true,
       serialization: 'json',
@@ -222,7 +228,22 @@ export class Room {
     if (c) this.attach(c)
   }
   attach(c: DataConnection) {
+    const timeout = window.setTimeout(() => {
+      if (!c.open && !this.stopped) {
+        c.close()
+        if (
+          !this.connected &&
+          !this.fatal &&
+          !this.detail.includes('peer-unavailable')
+        ) {
+          this.detail = 'WebRTC • нет ответа ICE'
+          this.status = 'Канал не открылся. Проверь Wi-Fi и VPN. Повторяем…'
+          this.refresh()
+        }
+      }
+    }, 9000)
     c.on('open', () => {
+      clearTimeout(timeout)
       if (this.stopped) {
         c.close()
         return
@@ -263,7 +284,7 @@ export class Room {
     this.wire = w
     old?.close()
     this.connected = this.confirmed = this.visible = false
-    this.last = now()
+    this.last = this.lastAck = now()
     this.detail = 'WebRTC • открыт'
     this.status = 'Подтверждаем соединение…'
     if (!this.host)
@@ -325,6 +346,7 @@ export class Room {
         revision: this.game.revision,
       })
     } else if (m.type === 'pong' && typeof m.t === 'number') {
+      this.lastAck = now()
       this.rtt = Math.max(0, Math.round(now() - m.t))
       this.confirmed = this.rtt < 4000
       this.visible = !!m.visible
@@ -340,13 +362,6 @@ export class Room {
       this.visible = !!m.visible
       this.state.game = m.game
       if (
-        this.pending &&
-        this.pending.epoch === epoch(this.game) &&
-        this.game.players[1].time < 0 &&
-        this.active
-      )
-        this.send({ type: 'action', action: this.pending })
-      else if (
         this.game.players[1].time >= 0 ||
         this.pending?.epoch !== epoch(this.game)
       )
@@ -370,7 +385,11 @@ export class Room {
         if (this.connected) this.sync()
       }
     } else if (this.active) {
-      if (op === 'answer') this.pending = a
+      if (op === 'answer') {
+        if (this.pending) return
+        this.pending = a
+        this.sentAt = now()
+      }
       this.send({ type: 'action', action: a })
     }
     this.refresh()
@@ -380,11 +399,17 @@ export class Room {
       dt = t - this.prev
     this.prev = t
     if (this.stopped || this.fatal) return
-    if (this.wire && t - this.last > 4800) {
+    if (this.wire && t - Math.min(this.last, this.lastAck) > 4800) {
       this.drop()
       return
     }
+    if (this.wire && t - this.lastAck > 2300) this.confirmed = false
     if (this.wire && t - this.beat > 700) this.ping()
+    // Retry an unacknowledged answer only in the same round. The host accepts it once.
+    if (this.active && this.pending && t - this.sentAt > 900) {
+      this.sentAt = t
+      this.send({ type: 'action', action: this.pending })
+    }
     if (!this.state.manual && !document.hidden && t > this.retryAt) {
       if (!this.peer || this.peer.destroyed) {
         this.retryAt = t + 5000
@@ -403,6 +428,13 @@ export class Room {
     }
     if (this.active && dt < 1200 && t - this.last < 2400) {
       if (this.host) {
+        if (
+          t - this.lastSave > 1000 &&
+          ['play', 'reveal'].includes(this.game.phase)
+        ) {
+          this.lastSave = t
+          this.persist()
+        }
         if (tick(this.game, dt, this.db)) {
           this.persist()
           this.sync()
@@ -420,7 +452,9 @@ export class Room {
         await this.rtc.setRemoteDescription(JSON.parse(input))
         return
       }
+      this.wire = undefined
       this.rtc?.close()
+      this.connected = this.confirmed = false
       this.fatal = false
       this.localText = ''
       this.status = 'Прямая связь • одна сеть Wi-Fi'

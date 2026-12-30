@@ -46,9 +46,35 @@ try {
           ps.map((p) => p.waitForFunction(fn, null, { timeout: 15000 })),
         )
     await wait(() => room.active)
+    if (!manual) {
+      for (let mode = 1; mode <= 3; mode++) {
+        await b.evaluate((i) => room.action('mode', i), mode)
+        await a.waitForFunction((i) => room.game.mode === i, mode)
+        await b.waitForFunction((i) => room.game.mode === i, mode)
+      }
+    }
     await both(() => room.action('ready'))
     await wait(() => room.game.phase === 'play')
     assert.deepEqual(...(await both(() => room.game.options)))
+    // Simulate Safari hiding one tab without disconnecting the network.
+    await b.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {
+        value: true,
+        configurable: true,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await wait(() => !room.active)
+    const remaining = await a.evaluate(() => room.game.left)
+    await a.waitForTimeout(1400)
+    assert.equal(await a.evaluate(() => room.game.left), remaining)
+    await b.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await wait(() => room.active)
+    await a.waitForFunction((ms) => room.game.left < ms, remaining)
+    console.log('pause/resume OK')
     await both(() => room.action('answer', 'test'))
     await wait(() => room.game.phase === 'reveal')
     assert.deepEqual(...(await both(() => room.game.players)))
@@ -63,6 +89,24 @@ try {
       await wait(() => room.active)
       assert.deepEqual(...(await both(() => room.game.players)))
       console.log('reconnected')
+      await a.reload()
+      await a.waitForFunction(() => window.create)
+      await a.evaluate(async () => {
+        const { Room, saved } = await import('/src/network.ts')
+        const rows = (await import('/src/a1.json')).default
+        window.room = new Room(
+          true,
+          '',
+          0,
+          [rows, rows, rows],
+          () => {},
+          false,
+          saved(),
+        )
+      })
+      await wait(() => room.active)
+      assert.deepEqual(...(await both(() => room.game.players)))
+      console.log('host reload OK')
     }
     await both(() => room.destroy())
   }
