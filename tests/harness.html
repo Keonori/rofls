@@ -1,0 +1,8 @@
+<script type="module">
+  import { Room } from '../src/network.ts'
+  import rows from '../src/a1.json'
+  window.create = (h, c, m) => {
+    window.room = new Room(h, c, 0, [rows, rows, rows], () => {}, m)
+    return room.state.code
+  }
+</script>
